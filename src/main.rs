@@ -6,7 +6,7 @@ use markdown_meta_parser::MetaData;
 fn main() {
 
     let t = ExportTask {
-        tags: vec!["uni".to_string()], 
+        tags: vec!["uni".to_string(), "shared".to_string()], 
         notes: "/notes".to_string(), 
         exclude_notes_folders: vec![".trash".to_string(), ".obsidian".to_string(), "Sources".to_string()],
         source: "/notes/Sources/".to_string(), 
