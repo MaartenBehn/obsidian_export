@@ -224,7 +224,7 @@ fn copy_file(t: &ExportTask, entry: &DirEntry, content: String, path: &PathBuf, 
     }
 
     let content = copy_attachments(t, content, path)?;
-    let content = content.replace("\n", "  \n");
+    let content = add_hard_line_breaks(content);
     
     let filename_os_string = entry.file_name(); 
     let mut filename = filename_os_string.to_str().expect(&format!("Cant parse filename: {:?}", path));
@@ -236,6 +236,44 @@ fn copy_file(t: &ExportTask, entry: &DirEntry, content: String, path: &PathBuf, 
     fs::write(new_path, content.to_owned()).expect(&format!("Unable to write file: {:?}", path));
 
     Ok(())
+}
+
+/// Convert newlines to Markdown hard line breaks while leaving a leading YAML
+/// frontmatter block untouched. Adding trailing spaces to the `---` fences
+/// makes Quartz fail to strip the frontmatter, so it would be rendered again
+/// as body text on top of the properties view.
+fn add_hard_line_breaks(content: String) -> String {
+    let frontmatter_end = frontmatter_len(&content);
+    if frontmatter_end == 0 {
+        return content.replace('\n', "  \n");
+    }
+
+    let (frontmatter, body) = content.split_at(frontmatter_end);
+    format!("{}{}", frontmatter, body.replace('\n', "  \n"))
+}
+
+/// Byte length of a leading `---` YAML frontmatter block including its closing
+/// delimiter line, or 0 if the document has no frontmatter.
+fn frontmatter_len(content: &str) -> usize {
+    let opening_end = match content.find('\n') {
+        Some(index) => index + 1,
+        None => return 0,
+    };
+
+    if content[..opening_end].trim_end() != "---" {
+        return 0;
+    }
+
+    let mut offset = 0;
+    for line in content[opening_end..].split_inclusive('\n') {
+        let trimmed = line.trim_end();
+        offset += line.len();
+        if trimmed == "---" || trimmed == "..." {
+            return opening_end + offset;
+        }
+    }
+
+    0
 }
 
 
