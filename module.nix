@@ -78,6 +78,7 @@ let
 
       ${cfg.package}/bin/obsidian_export
 
+      rm -rf ${lib.escapeShellArg outputDir}
       cp ${lib.escapeShellArg quartzConfigFile} "$work/quartz.config.yaml"
       cd "$work"
       node "$work/quartz/bootstrap-cli.mjs" build \
@@ -197,8 +198,6 @@ in
 
     systemd.services.obsidian-export = {
       description = "Export Obsidian notes and build the Quartz site";
-      wantedBy = [ "multi-user.target" ];
-      unitConfig.ConditionPathExists = "!${outputDir}/index.html";
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
       environment = exporterEnv // {
