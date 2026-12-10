@@ -1,18 +1,46 @@
+use std::env;
 use std::fs::{self, DirEntry, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use markdown_meta_parser::MetaData;
 
+fn env_or(key: &str, default: &str) -> String {
+    env::var(key).unwrap_or_else(|_| default.to_string())
+}
+
+fn env_list(key: &str, default: &[&str]) -> Vec<String> {
+    match env::var(key) {
+        Ok(value) => value
+            .split(',')
+            .map(|item| item.trim().to_string())
+            .filter(|item| !item.is_empty())
+            .collect(),
+        Err(_) => default.iter().map(|item| item.to_string()).collect(),
+    }
+}
+
 fn main() {
+    let notes = env_or("OBSIDIAN_EXPORT_NOTES", "/notes");
+    let source = env::var("OBSIDIAN_EXPORT_SOURCE")
+        .unwrap_or_else(|_| format!("{}/Sources/", notes.trim_end_matches('/')));
+    let destination = env_or(
+        "OBSIDIAN_EXPORT_DESTINATION",
+        "/var/lib/obsidian_export/quartz/content/",
+    );
+    let destination_source = env::var("OBSIDIAN_EXPORT_DESTINATION_SOURCE")
+        .unwrap_or_else(|_| format!("{}/attachments", destination.trim_end_matches('/')));
 
     let t = ExportTask {
-        tags: vec!["uni".to_string(), "shared".to_string()], 
-        notes: "/notes".to_string(), 
-        exclude_notes_folders: vec![".trash".to_string(), ".obsidian".to_string(), "Sources".to_string()],
-        source: "/notes/Sources/".to_string(), 
-        destination: "/srv/obsidian_export/quartz/content/".to_string(), 
-        destination_source: "/srv/obsidian_export/quartz/content/attachments".to_string(), 
-        index_file: "uni Index.md".to_string(),
+        tags: env_list("OBSIDIAN_EXPORT_TAGS", &["uni", "shared"]),
+        notes,
+        exclude_notes_folders: env_list(
+            "OBSIDIAN_EXPORT_EXCLUDE",
+            &[".trash", ".obsidian", "Sources"],
+        ),
+        source,
+        destination,
+        destination_source,
+        index_file: env_or("OBSIDIAN_EXPORT_INDEX_FILE", "uni Index.md"),
     };
 
     let path = Path::new(&t.destination);
