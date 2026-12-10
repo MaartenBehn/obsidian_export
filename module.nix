@@ -61,6 +61,7 @@ let
       ${cfg.package}/bin/obsidian_export
 
       cp ${lib.escapeShellArg quartzConfigFile} "$work/quartz.config.yaml"
+      cd "$work"
       node "$work/quartz/bootstrap-cli.mjs" build \
         -d ${lib.escapeShellArg contentDir} \
         -o ${lib.escapeShellArg outputDir} \
