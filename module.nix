@@ -12,7 +12,10 @@ let
 
   contentDir = "${cfg.dataDir}/content";
   outputDir = "${cfg.dataDir}/public";
-  workDir = "${cfg.dataDir}/quartz";
+
+  # One work dir per packaged Quartz revision, created fresh and writable.
+  workDirName = "quartz-${builtins.substring 0 16 (builtins.hashString "sha256" (toString cfg.quartzPackage))}";
+  workDir = "${cfg.dataDir}/${workDirName}";
 
   quartzConfigFile = "${cfg.quartzConfig}";
 
@@ -28,8 +31,6 @@ let
     OBSIDIAN_EXPORT_SOURCE = cfg.source;
   };
 
-  # A single proper derivation that produces the site. It uses the packaged
-  # Quartz (source + node_modules) and never clones or installs at runtime.
   builder = pkgs.writeShellApplication {
     name = "obsidian-export-builder";
     runtimeInputs = [
@@ -41,9 +42,17 @@ let
     text = ''
       work=${lib.escapeShellArg workDir}
       quartz=${lib.escapeShellArg "${cfg.quartzPackage}"}
-      stamp="$work/.quartz-source"
+      data=${lib.escapeShellArg cfg.dataDir}
 
-      if [ ! -f "$stamp" ] || [ "$(cat "$stamp")" != "$quartz" ]; then
+      # Drop the legacy shared work dir from older revisions (best effort).
+      if [ -d "$data/quartz" ]; then
+        chmod -R u+w "$data/quartz" 2>/dev/null || true
+        rm -rf "$data/quartz" 2>/dev/null || true
+      fi
+
+      # Rebuild this revision's work dir if it is missing or was left incomplete.
+      if [ ! -f "$work/.ready" ]; then
+        chmod -R u+w "$work" 2>/dev/null || true
         rm -rf "$work"
         mkdir -p "$work"
         shopt -s dotglob nullglob
@@ -55,8 +64,17 @@ let
         done
         chmod -R u+w "$work"
         ln -s "$quartz/node_modules" "$work/node_modules"
-        printf '%s\n' "$quartz" > "$stamp"
+        touch "$work/.ready"
       fi
+
+      # Remove work dirs for other Quartz revisions.
+      shopt -s nullglob
+      for old in "$data"/quartz-*; do
+        if [ "$old" != "$work" ]; then
+          chmod -R u+w "$old" 2>/dev/null || true
+          rm -rf "$old" 2>/dev/null || true
+        fi
+      done
 
       ${cfg.package}/bin/obsidian_export
 
