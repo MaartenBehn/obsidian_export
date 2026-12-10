@@ -62,10 +62,10 @@ let
           fi
           cp -a "$item" "$work"/
         done
-        chmod -R u+w "$work"
         ln -s "$quartz/node_modules" "$work/node_modules"
         touch "$work/.ready"
       fi
+      chmod -R u+w "$work"
 
       # Remove work dirs for other Quartz revisions.
       shopt -s nullglob
@@ -79,6 +79,7 @@ let
       ${cfg.package}/bin/obsidian_export
 
       rm -rf ${lib.escapeShellArg outputDir}
+      rm -f "$work/quartz.config.yaml"
       cp ${lib.escapeShellArg quartzConfigFile} "$work/quartz.config.yaml"
       cd "$work"
       node "$work/quartz/bootstrap-cli.mjs" build \
